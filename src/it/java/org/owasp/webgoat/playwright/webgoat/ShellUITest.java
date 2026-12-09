@@ -92,7 +92,7 @@ class ShellUITest extends PlaywrightTest {
     }
 
     @ParameterizedTest(name = "{0} has {1} pages")
-    @CsvSource({"IDOR, 6", "AuthBypass, 2", "VulnerableComponents, 13", "JWT, 19"})
+    @CsvSource({"IDOR, 6", "AuthBypass, 2", "VulnerableComponents, 13", "JWT, 20"})
     @DisplayName("all pages of a lesson can be opened")
     void allPagesAreAvailable(String lesson, int pages, Browser browser) {
       var shell = new ShellPage(Authentication.sylvester(browser));
@@ -787,7 +787,9 @@ class ShellUITest extends PlaywrightTest {
     other.hover();
     assertThat(other).hasCSS("background-color", accent);
 
-    // Re-rendering the menu keeps the keyboard focus on the category.
+    // Re-rendering the menu keeps the keyboard focus on the category. Wait until the lesson has
+    // loaded first: its scripts load synchronously, and Firefox drops a key press meanwhile.
+    assertThat(shell.currentPageLink()).hasText("1");
     category.press("Enter");
     assertThat(category).hasAttribute("aria-expanded", "false");
     assertThat(category).isFocused();

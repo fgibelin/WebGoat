@@ -11,6 +11,7 @@ import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
 import lombok.Getter;
 import org.owasp.webgoat.playwright.webgoat.pages.lessons.LessonPage;
+import org.owasp.webgoat.playwright.webgoat.helpers.Navigation;
 
 /**
  * The WebGoat shell around the lessons: lesson menu, page navigation, hints, report card and
@@ -34,7 +35,7 @@ public class ShellPage extends LessonPage {
   }
 
   public void openHash(String hash) {
-    getPage().navigate(webGoatUrl("start.mvc#" + hash));
+    Navigation.navigate(getPage(), webGoatUrl("start.mvc#" + hash));
   }
 
   /** The menu button of a category; its accessible name starts with the full category title. */
@@ -62,6 +63,30 @@ public class ShellPage extends LessonPage {
   /** The innermost menu entry holding the lesson link, including the completed mark. */
   public Locator menuEntry(String title) {
     return menu.locator("li").filter(new Locator.FilterOptions().setHas(lessonLink(title))).last();
+  }
+
+  /** The chip above the menu that names the track the user follows. */
+  public Locator pathSwitcher() {
+    return getPage().locator("#path-switcher");
+  }
+
+  /** Follow a track by its title, or "Every lesson" for the full menu. */
+  public void choosePath(String title) {
+    pathSwitcher().click();
+    getPage()
+        .locator("#path-options")
+        .getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName(title))
+        .click();
+  }
+
+  /** The numbered lessons of the track, in the menu. */
+  public Locator pathLessons() {
+    return getPage().locator(".wg-path-lessons a .wg-path-title");
+  }
+
+  /** The level and topic badges under the lesson title. */
+  public Locator lessonTags() {
+    return getPage().locator("#lesson-tags li");
   }
 
   public Locator currentPageLink() {

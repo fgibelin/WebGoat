@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.owasp.webgoat.playwright.webgoat.PlaywrightTest;
 import org.owasp.webgoat.playwright.webgoat.helpers.Authentication;
 import org.owasp.webgoat.playwright.webgoat.pages.lessons.AssignmentPage;
+import org.owasp.webgoat.playwright.webgoat.helpers.Navigation;
 
 class CrossSiteScriptingLessonUITest extends PlaywrightTest {
 
@@ -112,7 +113,8 @@ class CrossSiteScriptingLessonUITest extends PlaywrightTest {
             new Page.WaitForConsoleMessageOptions()
                 .setPredicate(m -> m.text().startsWith("phone home said")),
             () ->
-                attack.navigate(
+                Navigation.navigate(
+                    attack,
                     webGoatUrl(
                         "start.mvc#test/<script>webgoat.customjs.phoneHome()<%2Fscript>")));
     var number = Pattern.compile("Response is (-?\\d+)").matcher(message.text());
@@ -133,11 +135,11 @@ class CrossSiteScriptingLessonUITest extends PlaywrightTest {
   @DisplayName("the quiz marks wrong and correct answers")
   void solveQuiz() {
     lesson.goToPage(12);
-    lesson.answerQuiz(1, 3, 1, 2, 4);
+    lesson.answerQuiz(0, 2, 0, 1, 3);
     assertThat(lesson.quizQuestions("incorrect")).hasCount(1);
     lesson.assertNotSolved(12);
 
-    lesson.answerQuiz(4, 3, 1, 2, 4);
+    lesson.answerQuiz(3, 2, 0, 1, 3);
     assertThat(lesson.quizQuestions("correct")).hasCount(5);
     lesson.assertSolved(12);
   }

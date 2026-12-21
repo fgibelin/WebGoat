@@ -11,10 +11,12 @@ import org.apache.commons.lang3.ArrayUtils;
 import org.owasp.webgoat.container.assignments.AssignmentEndpoint;
 import org.owasp.webgoat.container.assignments.AssignmentHints;
 import org.owasp.webgoat.container.assignments.AttackResult;
+import org.owasp.webgoat.container.assignments.TrackedMapping;
 import org.owasp.webgoat.container.session.Course;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.DependsOn;
 import org.springframework.util.Assert;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -83,7 +85,8 @@ public class CourseConfiguration {
   }
 
   @Bean
-  public Course course() {
+  @DependsOn("flyWayContainer") // the assignments are stored in its schema
+  public Course course(AssignmentRepository assignmentRepository) {
     assignments.forEach(this::attachToLesson);
 
     // Check if all assignments are attached to a lesson
@@ -94,6 +97,7 @@ public class CourseConfiguration {
         "Not all assignments are attached to a lesson, please check the configuration. The"
             + " following assignments are not attached to any lesson: "
             + findDiff());
+    lessons.stream().flatMap(l -> l.getAssignments().stream()).forEach(assignmentRepository::store);
     return new Course(lessons);
   }
 
@@ -108,22 +112,50 @@ public class CourseConfiguration {
   }
 
   private String getPath(Class<? extends AssignmentEndpoint> e) {
+    return pathOf(e, contextPath);
+  }
+
+  /**
+   * The path of an assignment: the mapping of its method that returns an {@link AttackResult}. With
+   * several such mappings, the one marked {@link TrackedMapping}; Java does not define the order of
+   * {@link Class#getMethods()}, so taking the first one gave a different path per platform.
+   */
+  static String pathOf(Class<? extends AssignmentEndpoint> e, String contextPath) {
+    var mappings = new LinkedHashMap<Method, String>();
     for (Method m : e.getMethods()) {
       if (methodReturnTypeIsOfTypeAttackResult(m)) {
         var mapping = getMapping(m);
         if (mapping != null) {
-          return contextPath + mapping;
+          mappings.put(m, mapping);
         }
       }
     }
-    throw new IllegalStateException(
-        "Assignment endpoint: "
-            + e
-            + " has no mapping like @GetMapping/@PostMapping etc,with return type 'AttackResult' or"
-            + " 'ResponseEntity<AttackResult>' please consider adding one");
+    if (mappings.isEmpty()) {
+      throw new IllegalStateException(
+          "Assignment endpoint: "
+              + e
+              + " has no mapping like @GetMapping/@PostMapping etc,with return type 'AttackResult' or"
+              + " 'ResponseEntity<AttackResult>' please consider adding one");
+    }
+    if (mappings.size() == 1) {
+      return contextPath + mappings.values().iterator().next();
+    }
+    var tracked =
+        mappings.entrySet().stream()
+            .filter(m -> m.getKey().isAnnotationPresent(TrackedMapping.class))
+            .toList();
+    if (tracked.size() != 1) {
+      throw new IllegalStateException(
+          "Assignment endpoint: %s has %d mappings that return an AttackResult (%s). Mark exactly one of them with @TrackedMapping, so its path does not depend on the order of the methods."
+              .formatted(
+                  e.getSimpleName(),
+                  mappings.size(),
+                  String.join(", ", new TreeSet<>(mappings.values()))));
+    }
+    return contextPath + tracked.getFirst().getValue();
   }
 
-  private boolean methodReturnTypeIsOfTypeAttackResult(Method m) {
+  private static boolean methodReturnTypeIsOfTypeAttackResult(Method m) {
     if (m.getReturnType() == AttackResult.class) {
       return true;
     }
@@ -135,7 +167,7 @@ public class CourseConfiguration {
     return false;
   }
 
-  private String getMapping(Method m) {
+  private static String getMapping(Method m) {
     String[] paths = null;
     // Find the path, either it is @GetMapping("/attack") of GetMapping(path = "/attack") both are
     // valid, we need to consider both

@@ -22,6 +22,7 @@ import org.owasp.webgoat.playwright.webgoat.pages.RegistrationPage;
 import org.owasp.webgoat.playwright.webgoat.pages.WebGoatLoginPage;
 import org.owasp.webgoat.playwright.webgoat.pages.lessons.AssignmentPage;
 import org.owasp.webgoat.playwright.webwolf.pages.WebWolfLoginPage;
+import org.owasp.webgoat.playwright.webgoat.helpers.Navigation;
 
 /**
  * The attack pages are on WebWolf and the browser sends their forms to WebGoat. The last attack
@@ -44,7 +45,8 @@ class CSRFLessonUITest extends PlaywrightTest {
     var loginPage = new WebGoatLoginPage(page);
     loginPage.open();
     loginPage.login(VICTIM, PASSWORD);
-    assertThat(page.locator("#lesson-title")).isVisible();
+    // Logged in: the start page is a lesson, or the path picker for a user who has not picked one.
+    assertThat(page.locator("#user-menu")).isVisible();
     var webWolfLoginPage = new WebWolfLoginPage(page);
     webWolfLoginPage.open();
     webWolfLoginPage.login(VICTIM, PASSWORD);
@@ -153,7 +155,7 @@ class CSRFLessonUITest extends PlaywrightTest {
 
     // The attacker solved it for the victim, who logs in again.
     page.context().clearCookies();
-    page.navigate(webGoatUrl("start.mvc?victim#lesson/CSRF.lesson/7"));
+    Navigation.navigate(page, webGoatUrl("start.mvc?victim#lesson/CSRF.lesson/7"));
     new WebGoatLoginPage(page).login(VICTIM, PASSWORD);
     assertThat(lesson.currentPageLink()).hasText("8");
     lesson.assertSolved(8);
@@ -173,7 +175,7 @@ class CSRFLessonUITest extends PlaywrightTest {
             .formatted(attributes, webGoatUrl(path), fields);
     var name = "attack-%d.html".formatted(System.nanoTime());
     var webWolf = page.context().newPage();
-    webWolf.navigate(webWolfURL("files"));
+    Navigation.navigate(webWolf, webWolfURL("files"));
     webWolf
         .locator("input[type=file]")
         .setInputFiles(
@@ -181,7 +183,7 @@ class CSRFLessonUITest extends PlaywrightTest {
     webWolf.getByText("Upload files").click();
     assertThat(webWolf.getByText(name, new Page.GetByTextOptions().setExact(true))).isVisible();
 
-    webWolf.navigate(webWolfURL("files/%s/%s".formatted(VICTIM, name)));
+    Navigation.navigate(webWolf, webWolfURL("files/%s/%s".formatted(VICTIM, name)));
     var response =
         webWolf.waitForNavigation(() -> webWolf.getByText("Click me").click());
     assertThat(response.ok()).as("%s %d", response.url(), response.status()).isTrue();

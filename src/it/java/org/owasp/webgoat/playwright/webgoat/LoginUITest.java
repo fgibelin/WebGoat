@@ -18,6 +18,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.owasp.webgoat.playwright.webgoat.helpers.Authentication;
 import org.owasp.webgoat.playwright.webgoat.pages.ShellPage;
 import org.owasp.webgoat.playwright.webgoat.pages.WebGoatLoginPage;
+import org.owasp.webgoat.playwright.webgoat.helpers.Navigation;
 
 class LoginUITest extends PlaywrightTest {
 
@@ -27,6 +28,9 @@ class LoginUITest extends PlaywrightTest {
     var loginPage = new WebGoatLoginPage(page);
     loginPage.open();
     loginPage.login(Authentication.getTweety().name(), Authentication.getTweety().password());
+    // The shell puts the first lesson in the address when it starts. In WebKit that change cancels
+    // a logout that was already under way, so log out after it.
+    assertThat(page).hasURL(Pattern.compile("#lesson/"));
 
     // logout
     page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("User menu")).click();
@@ -78,7 +82,7 @@ class LoginUITest extends PlaywrightTest {
   private Page openLoggedOut(Browser browser, String path) {
     Authentication.tweety(browser).context().close(); // makes sure the user exists
     var page = browser.newContext(new Browser.NewContextOptions().setLocale("en-US")).newPage();
-    page.navigate(webGoatUrl(path));
+    Navigation.navigate(page, webGoatUrl(path));
     return page;
   }
 }

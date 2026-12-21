@@ -14,6 +14,7 @@ import { Progress } from '../domain/progress.js';
 import { RouteKind } from '../router.js';
 import { HIDDEN_HINTS, currentPage } from '../state.js';
 import { bindAssignmentForms, hideFeedback } from './forms.js';
+import { renderQuizzes } from './quiz.js';
 
 /** @typedef {import('../core/api.js').Api} Api */
 /** @typedef {import('../core/api.js').LessonInfoDto} LessonInfoDto */
@@ -72,15 +73,18 @@ export class LessonView {
 
     jQuery()(this.#content).html(html);
     hideFeedback(this.#content);
+    void renderQuizzes(this.#content, this.#api);
     bindAssignmentForms(this.#content, {
       onSolved: (assignment) =>
         this.#bus.emit(AppEvent.ASSIGNMENT_SOLVED, { lessonName: name, assignmentPath: assignment.path }),
     });
 
     const lesson = Lesson.fromDom(name, this.#content);
+    const lessonInfo = /** @type {LessonInfoDto} */ (info);
     this.#store.set({
       lesson,
-      lessonTitle: /** @type {LessonInfoDto} */ (info).lessonTitle,
+      lessonTitle: lessonInfo.lessonTitle,
+      lessonTags: { level: lessonInfo.level ?? null, topics: lessonInfo.topics ?? [] },
       progress: Progress.empty(lesson.name),
       hintPanel: HIDDEN_HINTS,
     });
@@ -103,7 +107,7 @@ export class LessonView {
    */
   #renderTestParam(param) {
     this.#loadToken++;
-    this.#store.set({ lesson: null, progress: null, lessonTitle: '' });
+    this.#store.set({ lesson: null, progress: null, lessonTitle: '', lessonTags: null });
     jQuery()(this.#content).html('test:' + param);
   }
 }
